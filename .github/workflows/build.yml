@@ -1,0 +1,75 @@
+name: Build Get More
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: GetMore-linux-x86_64
+          - os: windows-latest
+            artifact: GetMore-windows.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+      - name: Build standalone program
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name GetMore run_getmore.py
+      - name: Collect artifact
+        shell: bash
+        run: |
+          mkdir -p out
+          if [ -f dist/GetMore.exe ]; then
+            cp dist/GetMore.exe "out/${{ matrix.artifact }}"
+          else
+            cp dist/GetMore "out/${{ matrix.artifact }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: out/${{ matrix.artifact }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/GetMore-linux-x86_64/GetMore-linux-x86_64
+            artifacts/GetMore-windows.exe/GetMore-windows.exe
+          generate_release_notes: true

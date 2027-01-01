@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "get-more"
+version = "1.0.0"
+description = "Get More by AArpotech1: a space-themed download manager for Linux and Windows with parallel segments, bandwidth cap, link browser, packet analyzer, Sub-Zero snapshots and Arpotec upload."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "AArpotech1" }]
+keywords = ["download", "download manager", "resume", "aria2", "linux", "windows"]
+
+[project.scripts]
+getmore = "getmore.gui:main"
+
+[tool.setuptools.packages.find]
+include = ["getmore*"]
