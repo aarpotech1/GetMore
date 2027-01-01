@@ -95,17 +95,23 @@ def parse_netsh_interfaces(text: str) -> WifiInfo | None:
 
 
 def parse_netsh_networks(text: str) -> list[WifiInfo]:
-    """The SSIDs from `netsh wlan show networks`."""
+    """The SSIDs from `netsh wlan show networks`.
+
+    netsh prints a network's authentication line after its SSID line, so the
+    security is attached to the network that was just read.
+    """
     networks: list[WifiInfo] = []
-    security = ""
     for raw in text.splitlines():
         stripped = raw.strip()
-        if stripped.lower().startswith("authentication"):
-            security = stripped.partition(":")[2].strip()
-        elif stripped.lower().startswith("ssid ") and ":" in stripped:
+        lower = stripped.lower()
+        if lower.startswith("ssid ") and ":" in stripped:
             ssid = stripped.partition(":")[2].strip()
             if ssid:
-                networks.append(WifiInfo(interface="WiFi", ssid=ssid, security=security, source="netsh"))
+                networks.append(WifiInfo(interface="WiFi", ssid=ssid, source="netsh"))
+        elif lower.startswith("authentication") and networks and ":" in stripped:
+            security = stripped.partition(":")[2].strip()
+            if security:
+                networks[-1].security = security
     return networks
 
 
