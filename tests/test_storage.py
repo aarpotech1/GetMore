@@ -69,7 +69,8 @@ class StorageTests(unittest.TestCase):
 
     def test_status_shape_without_devices(self):
         with mock.patch.object(storage, "lsblk_devices", lambda: []), \
-             mock.patch.object(storage, "mounted_volumes", lambda: []):
+             mock.patch.object(storage, "mounted_volumes", lambda: []), \
+             mock.patch.object(storage, "windows_volumes", lambda: []):
             status = storage.storage_status()
         self.assertFalse(status["present"])
         self.assertEqual(status["devices"], [])
