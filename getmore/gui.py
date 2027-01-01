@@ -404,6 +404,21 @@ class App(tk.Tk):
         )
         canvas.create_window(width - 20, 52, anchor="ne", window=updates_btn)
 
+    def _show_modem(self) -> None:
+        from .modem import modem_status
+
+        status = modem_status()
+        if status["present"]:
+            lines = []
+            for m in status["modems"]:
+                name = " ".join(p for p in (m["manufacturer"], m["model"]) if p) or "Modem"
+                sig = f" - signal {m['signal_percent']}%" if m["signal_percent"] is not None else ""
+                lines.append(f"{name} on {m['port']}{sig}")
+            text = "\n".join(lines)
+        else:
+            text = status["note"]
+        messagebox.showinfo("Get More - Modem", text)
+
     # -- downloads tab ----------------------------------------------------- #
 
     def _build_downloads(self) -> None:
@@ -419,6 +434,7 @@ class App(tk.Tk):
             row=0, column=2, padx=(4, 0)
         )
         ttk.Button(top, text="Add Files…", command=self._add_local_files).grid(row=0, column=3, padx=(6, 0))
+        ttk.Button(top, text="Modem", command=self._show_modem).grid(row=0, column=4, padx=(6, 0))
         top.columnconfigure(1, weight=1)
 
         opts = ttk.Frame(tab, padding=(10, 2))
