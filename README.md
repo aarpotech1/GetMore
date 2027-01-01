@@ -18,6 +18,11 @@ Built with Python's standard library and Tkinter — no third-party runtime depe
   (0 = unlimited).
 - **Download meters** — per-download progress bar with percentage, bytes, speed, ETA and segment
   count; plus an overall progress bar and a live download speed chart in the toolbar area.
+- **Clipboard link catcher** — copy a direct download link (a file or media URL) anywhere on the
+  system and Get More offers it in a bar at the bottom of the window: **Add to queue** or
+  **Ignore**, with a "Remember for this session" option to add or ignore every later copied link
+  automatically. Links already queued or finished, and text Get More copies itself (such as
+  SHA-256 digests), are skipped.
 - **Built-in link browser** — scan any web page for links (with a "downloadable only" filter),
   pick what you want and queue it.
 - **SHA-256 receipts** — when a file completes, Get More hashes it and writes

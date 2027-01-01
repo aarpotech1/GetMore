@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from getmore.analyzer import PacketAnalyzer  # noqa: E402
+from getmore.clipwatch import ClipboardLinkCatcher, download_link_from_text  # noqa: E402
 from getmore.engine import BandwidthLimiter, Download, default_filename, sha256_file  # noqa: E402
 from getmore.linkscan import fetch_links, is_media_link  # noqa: E402
 from getmore.uploader import upload_file  # noqa: E402
@@ -235,6 +236,53 @@ class UploadTests(ServerTestCase):
         result = upload_file(str(path), self.url("/upload"), method="PUT")
         self.assertEqual(result["status"], 200)
         self.assertEqual(Handler.uploads[0]["body"], b"raw payload")
+
+
+class ClipboardCatcherTests(unittest.TestCase):
+    def test_only_direct_download_links_are_recognized(self):
+        self.assertEqual(
+            download_link_from_text("  https://example.com/files/movie.mkv?x=1 \n"),
+            "https://example.com/files/movie.mkv?x=1",
+        )
+        self.assertIsNone(download_link_from_text("https://example.com/news/article"))
+        self.assertIsNone(download_link_from_text("https://example.com/a.zip and notes"))
+        self.assertIsNone(download_link_from_text("ftp://example.com/a.zip"))
+        self.assertIsNone(download_link_from_text("just some words"))
+        self.assertIsNone(download_link_from_text(""))
+        self.assertIsNone(download_link_from_text(None))
+
+    def test_seeded_clipboard_is_not_offered(self):
+        catcher = ClipboardLinkCatcher()
+        catcher.note_seen("https://example.com/a.zip")
+        self.assertIsNone(catcher.poll("https://example.com/a.zip", set()))
+
+    def test_offer_once_then_ignore_duplicates(self):
+        catcher = ClipboardLinkCatcher()
+        url = "https://example.com/a.zip"
+        self.assertEqual(catcher.poll(url, set()), ("offer", url))
+        self.assertIsNone(catcher.poll(url, set()))
+        self.assertIsNone(catcher.poll(url, {url}))
+
+    def test_known_and_own_copies_are_ignored(self):
+        catcher = ClipboardLinkCatcher()
+        self.assertIsNone(catcher.poll("https://example.com/a.zip", {"https://example.com/a.zip"}))
+        digest = "ab" * 32
+        catcher.note_own_copy(digest)
+        self.assertIsNone(catcher.poll(digest, set()))
+        # A new link still gets offered after an ignored one.
+        url = "https://example.com/b.mp4"
+        self.assertEqual(catcher.poll(url, set()), ("offer", url))
+
+    def test_remember_choice_applies_to_later_links(self):
+        catcher = ClipboardLinkCatcher()
+        catcher.remember_choice(True)
+        self.assertEqual(
+            catcher.poll("https://example.com/a.zip", set()), ("auto_add", "https://example.com/a.zip")
+        )
+        catcher.remember_choice(False)
+        self.assertEqual(
+            catcher.poll("https://example.com/b.zip", set()), ("auto_ignore", "https://example.com/b.zip")
+        )
 
 
 class ShadowZipVendorTests(unittest.TestCase):

@@ -12,6 +12,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import updater
 from .analyzer import PacketAnalyzer
+from .clipwatch import ClipboardLinkCatcher
 from .config import Config
 from .engine import (
     APP_NAME,
@@ -185,6 +186,7 @@ class DownloadRow(tk.Frame):
         if snap.get("digest"):
             self.clipboard_clear()
             self.clipboard_append(snap["digest"])
+            self.task.app.clipcat.note_own_copy(snap["digest"])
 
     def refresh(self, snap: dict, speed: float) -> None:
         done = snap["done"]
@@ -266,11 +268,17 @@ class App(tk.Tk):
         self._queue_dirty = False
         self._speed_history: list[float] = []
         self._speed_peak = 0.0
+        self.clipcat = ClipboardLinkCatcher()
+        self._clip_offer: str | None = None
+        self._known_download_urls: set[str] = set()
 
         self._setup_style()
         self._build_ui()
         self._restore_queue()
+        self._build_clipboard_prompt()
+        self._clip_seed()
         self.after(200, self._tick)
+        self.after(500, self._poll_clipboard)
         self.after(1500, self._auto_update_check)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -337,6 +345,10 @@ class App(tk.Tk):
         header.pack(fill="x")
         header.bind("<Configure>", lambda e: self._draw_starfield(header))
         self._draw_starfield(header)
+
+        # Clipboard prompt holder, packed before the notebook so it sits at the bottom.
+        self.clip_holder = tk.Frame(self, bg=BG)
+        self.clip_holder.pack(side="bottom", fill="x")
 
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill="both", expand=True, padx=8, pady=(0, 6))
@@ -601,6 +613,7 @@ class App(tk.Tk):
         download_dir = Path(self.config.get("download_dir"))
         download_dir.mkdir(parents=True, exist_ok=True)
         for url in urls:
+            self._known_download_urls.add(url)
             name = default_filename(url)
             dest = download_dir / name
             stem, suffix = dest.stem, dest.suffix
@@ -716,6 +729,92 @@ class App(tk.Tk):
         if task.row:
             task.row.destroy()
         self.tasks = [t for t in self.tasks if t is not task]
+
+    # -- clipboard link catcher -------------------------------------------- #
+
+    def _build_clipboard_prompt(self) -> None:
+        """Hidden bar at the bottom of the window that offers a copied link."""
+        self.clip_bar = tk.Frame(
+            self.clip_holder, bg=PANEL, highlightbackground=ACCENT, highlightthickness=1
+        )
+        self.clip_label = tk.Label(
+            self.clip_bar, text="", bg=PANEL, fg=TEXT, font=FONT, anchor="w"
+        )
+        self.clip_label.pack(side="left", fill="x", expand=True, padx=12, pady=8)
+        self.clip_remember_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            self.clip_bar, text="Remember for this session", variable=self.clip_remember_var,
+            bg=PANEL, fg=MUTED, activebackground=PANEL, activeforeground=TEXT,
+            selectcolor=PANEL2, highlightthickness=0, font=FONT,
+        ).pack(side="left", padx=(0, 8))
+        tk.Button(
+            self.clip_bar, text="Add to queue", command=self._clip_add, bg=ACCENT, fg=BG,
+            activebackground=ACCENT2, activeforeground=BG, relief="flat", font=FONT_BOLD, padx=10,
+        ).pack(side="left", padx=4, pady=6)
+        tk.Button(
+            self.clip_bar, text="Ignore", command=self._clip_ignore, bg=PANEL2, fg=TEXT,
+            activebackground=ERR, activeforeground=BG, relief="flat", font=FONT, padx=10,
+        ).pack(side="left", padx=(4, 12), pady=6)
+
+    def _clipboard_text(self) -> str | None:
+        try:
+            return self.clipboard_get(type="UTF8_STRING")
+        except tk.TclError:
+            pass
+        try:
+            return self.clipboard_get()
+        except tk.TclError:
+            return None
+
+    def _clip_seed(self) -> None:
+        """Remember what is already on the clipboard so it is not offered at launch."""
+        self.clipcat.note_seen(self._clipboard_text())
+
+    def _poll_clipboard(self) -> None:
+        try:
+            known = self._known_download_urls | {t.url for t in self.tasks}
+            result = self.clipcat.poll(self._clipboard_text(), known)
+            if result:
+                action, url = result
+                if action == "auto_add":
+                    self._clip_queue(url)
+                elif action == "offer":
+                    self._show_clip_offer(url)
+        finally:
+            self.after(500, self._poll_clipboard)
+
+    def _clip_queue(self, url: str) -> None:
+        self._known_download_urls.add(url)
+        self.add_urls([url])
+        self.analyzer.note(f"clipboard: queued {url}")
+
+    def _show_clip_offer(self, url: str) -> None:
+        self._clip_offer = url
+        shown = url if len(url) <= 88 else url[:85] + "…"
+        self.clip_label.configure(text=f"Copied link: {shown}")
+        self.clip_remember_var.set(False)
+        if not self.clip_bar.winfo_ismapped():
+            self.clip_bar.pack(fill="x", padx=8, pady=(0, 6))
+
+    def _hide_clip_offer(self) -> None:
+        self._clip_offer = None
+        if self.clip_bar.winfo_ismapped():
+            self.clip_bar.pack_forget()
+
+    def _clip_add(self) -> None:
+        url = self._clip_offer
+        remember = bool(self.clip_remember_var.get())
+        self._hide_clip_offer()
+        if url:
+            if remember:
+                self.clipcat.remember_choice(True)
+            self._clip_queue(url)
+
+    def _clip_ignore(self) -> None:
+        remember = bool(self.clip_remember_var.get())
+        self._hide_clip_offer()
+        if remember:
+            self.clipcat.remember_choice(False)
 
     # -- link browser ------------------------------------------------------ #
 
