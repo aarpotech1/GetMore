@@ -20,6 +20,7 @@ from .engine import (
     BandwidthLimiter,
     Download,
     default_filename,
+    sha256_file,
 )
 from .linkscan import fetch_links, is_media_link
 from .shadowzip_tool import build_args, is_linux, missing_tools, run_subzero
@@ -203,7 +204,7 @@ class DownloadRow(tk.Frame):
         segments = snap.get("segments", 1)
         if status == "complete":
             self.meter_label.configure(
-                text=f"✓ complete · {human_bytes(total or done)} · SHA-256 {snap['digest'][:16]}…",
+                text=f"✓ complete · {human_bytes(total or done)} · SHA-256 {(snap.get('digest') or '')[:16]}…",
                 fg=GOOD,
             )
             self.pause_btn.configure(text="Pause", state="disabled")
@@ -638,7 +639,7 @@ class App(tk.Tk):
             task.row.pack(fill="x", pady=5)
             task.dl._total = os.path.getsize(dest) if os.path.exists(dest) else None
             task.dl._status = "complete"
-            task.dl._digest = None
+            task.dl._digest = sha256_file(dest) if os.path.exists(dest) else None
             task.upload_status = "ready to upload"
         self._queue_dirty = True
 
