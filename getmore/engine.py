@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 APP_NAME = "Get More"
 AUTHOR = "AArpotech1"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 USER_AGENT = f"GetMore/{VERSION} (+{AUTHOR})"
 
 CHUNK = 64 * 1024

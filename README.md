@@ -42,6 +42,12 @@ Built with Python's standard library and Tkinter — no third-party runtime depe
   cellular modems, reads the maker, model and signal strength by AT commands or
   ModemManager, and shows the connection Get More is downloading over. Read-only:
   Get More never dials or changes modem settings.
+- **WiFi support** — a WiFi button (and `getmore --wifi`) shows the wireless network Get More is
+  connected to, its signal and the networks nearby (nmcli / iw on Linux, netsh on Windows).
+  Read-only: Get More never joins or changes WiFi settings.
+- **Storage device detection** — a Storage button (and `getmore --storage`) lists the disks,
+  partitions and mounted volumes with their filesystem, total size and free space (lsblk on
+  Linux, PowerShell/CIM or `disk_usage` on Windows). Read-only: nothing is mounted or formatted.
 - **Auto-update with update links** — Get More checks GitHub Releases on startup (and from the
   **Updates** panel, which shows the latest-release, all-releases and repository links). When a
   newer build is published it downloads the right asset for your OS and installs it, replacing

@@ -419,6 +419,49 @@ class App(tk.Tk):
             text = status["note"]
         messagebox.showinfo("Get More - Modem", text)
 
+    def _show_wifi(self) -> None:
+        from .wifi import wifi_status
+
+        status = wifi_status()
+        lines = []
+        conn = status.get("connection")
+        if conn and conn.get("ssid"):
+            sig = f" - signal {conn['signal_percent']}%" if conn.get("signal_percent") is not None else ""
+            lines.append(f"Connected: {conn['ssid']} on {conn.get('interface', 'WiFi')}{sig}")
+        elif conn:
+            lines.append(f"{conn.get('interface', 'WiFi')}: {conn.get('state') or 'not connected'}")
+        networks = status.get("networks") or []
+        if networks:
+            lines.append("")
+            lines.append("Networks nearby:")
+            for net in networks[:25]:
+                sig = f" - {net['signal_percent']}%" if net.get("signal_percent") is not None else ""
+                lock = " [secured]" if net.get("security") else ""
+                lines.append(f"  {net.get('ssid') or '(hidden)'}{sig}{lock}")
+        if not lines:
+            lines.append(status.get("note") or "No WiFi adapter answered on this machine.")
+        messagebox.showinfo("Get More - WiFi", "\n".join(lines))
+
+    def _show_storage(self) -> None:
+        from .storage import human_size, storage_status
+
+        status = storage_status()
+        devices = status.get("devices") or []
+        if devices:
+            lines = []
+            for dev in devices[:30]:
+                size = human_size(dev.get("total_bytes"))
+                free = human_size(dev.get("free_bytes")) if dev.get("free_bytes") is not None else "?"
+                where = f" at {dev['mount']}" if dev.get("mount") else " (not mounted)"
+                kind = "removable " if dev.get("removable") else ""
+                lines.append(
+                    f"{dev['name']}: {kind}{dev.get('filesystem') or 'volume'} {size}{where} · {free} free"
+                )
+            text = "\n".join(lines)
+        else:
+            text = status.get("note") or "No storage devices answered on this machine."
+        messagebox.showinfo("Get More - Storage", text)
+
     # -- downloads tab ----------------------------------------------------- #
 
     def _build_downloads(self) -> None:
@@ -435,6 +478,8 @@ class App(tk.Tk):
         )
         ttk.Button(top, text="Add Files…", command=self._add_local_files).grid(row=0, column=3, padx=(6, 0))
         ttk.Button(top, text="Modem", command=self._show_modem).grid(row=0, column=4, padx=(6, 0))
+        ttk.Button(top, text="WiFi", command=self._show_wifi).grid(row=0, column=5, padx=(6, 0))
+        ttk.Button(top, text="Storage", command=self._show_storage).grid(row=0, column=6, padx=(6, 0))
         top.columnconfigure(1, weight=1)
 
         opts = ttk.Frame(tab, padding=(10, 2))
